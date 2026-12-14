@@ -10,3 +10,9 @@ backups/
 # Firebase service-account keys, if you ever add one
 *serviceAccount*.json
 *firebase-adminsdk*.json
+
+# Companion apps staged for incremental integration into KaaryaVidhan
+# (tracked outside git for now; will be added to the repo as they are merged in)
+/Project Pulse v1.4.0/
+/Project Pulse v1.5.9 (update)/
+/worklogledgerfirebase10-progress-download/
