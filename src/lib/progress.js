@@ -93,6 +93,36 @@ export function statusOf(task, now = Date.now()) {
 export const NEEDS_ATTENTION = new Set(['critical', 'breached']);
 
 /**
+ * Roll-up progress for a set of tasks — the project / functional-area analog of
+ * a task's mean-of-activities. Each task is weighted by its number of activities,
+ * so a 12-activity task counts more than a 2-activity one (a task with none
+ * counts as weight 1 so it isn't lost). `actual` and `expected` are the weighted
+ * means of each task's own pace; cancelled tasks are ignored.
+ */
+export function groupProgress(tasks, now = Date.now()) {
+  const live = (tasks || []).filter((t) => t.status !== 'cancelled');
+  if (!live.length) return { actual: 0, expected: 0, count: 0, done: 0 };
+  let wSum = 0, aSum = 0, eSum = 0;
+  for (const t of live) {
+    const w = Object.keys(t.activities || {}).length || 1;
+    wSum += w;
+    aSum += actualPct(t) * w;
+    eSum += expectedPct(t, now) * w;
+  }
+  const done = live.filter((t) => isCompleted(t)).length;
+  return { actual: wSum ? aSum / wSum : 0, expected: wSum ? eSum / wSum : 0, count: live.length, done };
+}
+
+/** Pace status for an aggregate, mirroring statusOf's gap bands. */
+export function paceStatus({ actual, expected, count, done }) {
+  if (count && done === count) return { key: 'completed', label: 'All completed', color: '#1F8A4C' };
+  const gap = actual - expected;
+  if (gap < -15) return { key: 'behind', label: 'Behind pace', color: '#E8801A' };
+  if (gap < -5)  return { key: 'watch',  label: 'Slipping',    color: '#E8801A' };
+  return { key: 'ontrack', label: 'On track', color: '#1F8A4C' };
+}
+
+/**
  * Who actually moved this task. Every slider change is banked as a delta in
  * /updates/{taskId}; a person's share is their positive movement over all
  * positive movement. Pulling a slider back does not buy anyone credit.

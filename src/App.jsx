@@ -30,6 +30,15 @@ function Header({ me, role, onLogout, onProfile, onOpenTask, onHome }) {
           </div>
         </button>
         <div className="ml-auto flex items-center gap-1">
+          <a href="https://kaaryavidhanworklog.netlify.app/" target="_blank" rel="noopener noreferrer"
+             className="btn-ghost !px-2.5 text-xs" title="Open the Work Log app (daily activities & weekly report)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <path d="M15 3h6v6" /><path d="M10 14 21 3" />
+            </svg>
+            <span className="hidden sm:inline">Work Log</span>
+          </a>
           <ThemeToggle />
           <NotificationBell me={me} onOpenTask={onOpenTask} />
         </div>

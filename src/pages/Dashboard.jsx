@@ -5,7 +5,7 @@ import TaskTable from '../components/TaskTable';
 import { Empty, Tabs, Chip, AsyncButton, DangerConfirm, Modal, ViewToggle, Pager } from '../components/ui';
 import { httpsCallable } from 'firebase/functions';
 import { fns } from '../lib/firebase';
-import { statusOf, NEEDS_ATTENTION, fmtDate, livePendingApprovals, visibleGroups, GROUP_KINDS } from '../lib/progress';
+import { statusOf, NEEDS_ATTENTION, fmtDate, livePendingApprovals, visibleGroups, GROUP_KINDS, groupProgress, paceStatus } from '../lib/progress';
 import { deleteGroup, setMemberActivitiesAll } from '../lib/db';
 import { exportRows } from '../lib/excel';
 
@@ -88,6 +88,98 @@ function MemberActivitiesModal({ open, onClose, me, tasks }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Compact roll-up bar for one group (used in the portfolio overview). */
+function GroupMiniBar({ gp, st }) {
+  const a = Math.min(gp.actual, 100), e = Math.min(gp.expected, 100);
+  const behind = a < e - 0.5;
+  return (
+    <div className="relative w-full overflow-hidden rounded-full bg-blue/[.09]" style={{ height: 10 }}>
+      {behind && <div className="pace-gap absolute inset-y-0" style={{ left: `${a}%`, width: `${e - a}%` }} />}
+      <div className="absolute inset-y-0 left-0 rounded-l-full bg-blue" style={{ width: `${a}%` }} />
+      {e > 0 && e < 100 && st.key !== 'completed' && (
+        <div className="absolute inset-y-0 w-[2px] bg-ink" style={{ left: `${e}%`, boxShadow: '0 0 0 1.5px rgba(255,255,255,.9)' }} />
+      )}
+    </div>
+  );
+}
+
+/** Portfolio view: every visible group with its overall progress; click to filter. */
+function GroupsOverviewModal({ open, onClose, groups, tasks, onPick }) {
+  return (
+    <Modal open={open} onClose={onClose} wide title="Projects & areas overview">
+      {groups.length === 0 ? (
+        <Empty title="No groups to show yet." />
+      ) : (
+        <div className="space-y-2">
+          {groups.map((g) => {
+            const gp = groupProgress(tasks.filter((t) => t.groupId === g.id));
+            const st = paceStatus(gp);
+            return (
+              <button key={g.id} onClick={() => { onPick(g.id); onClose(); }}
+                      className="card w-full p-3 text-left transition hover:border-blue-400">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{g.name}</p>
+                    <p className="eyebrow">{g.kind === 'project' ? 'Project' : 'Functional area'} · {gp.count} {gp.count === 1 ? 'task' : 'tasks'}{gp.count ? ` · ${gp.done} done` : ''}</p>
+                  </div>
+                  <span className="shrink-0 font-mono text-sm font-semibold" style={{ color: st.color }}>{Math.round(gp.actual)}%</span>
+                </div>
+                <div className="mt-2"><GroupMiniBar gp={gp} st={st} /></div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Overall progress bar for a whole group (project / functional area) — the
+ * roll-up of its tasks, shown when a single group is filtered. Mirrors the task
+ * Pace Bar: a fill, a hairline where the calendar says it should be, and the
+ * shortfall hatched red when behind.
+ */
+function GroupSummary({ group, tasks, onClose }) {
+  const gp = groupProgress(tasks);
+  const st = paceStatus(gp);
+  const a = Math.min(gp.actual, 100), e = Math.min(gp.expected, 100);
+  const behind = a < e - 0.5;
+  return (
+    <div className="card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="eyebrow">{group.kind === 'project' ? 'Project' : 'Functional area'} · overall</p>
+          <h3 className="truncate font-display text-lg font-semibold">{group.name}</h3>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Chip color={st.color} solid>{st.label}</Chip>
+          <button onClick={onClose} aria-label="Hide overall progress" title="Hide"
+                  className="grid h-7 w-7 place-items-center rounded-lg text-lg leading-none text-muted hover:bg-sky hover:text-ink">×</button>
+        </div>
+      </div>
+
+      <div className="relative mt-3 w-full overflow-hidden rounded-full bg-blue/[.09]" style={{ height: 16 }}>
+        {behind && (
+          <div className="pace-gap absolute inset-y-0" style={{ left: `${a}%`, width: `${e - a}%` }} />
+        )}
+        <div className="absolute inset-y-0 left-0 rounded-l-full bg-blue transition-[width] duration-500" style={{ width: `${a}%` }} />
+        {e > 0 && e < 100 && st.key !== 'completed' && (
+          <div className="absolute inset-y-0 w-[2px] bg-ink" style={{ left: `${e}%`, boxShadow: '0 0 0 1.5px rgba(255,255,255,.92)' }} />
+        )}
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-mono text-xs font-semibold" style={{ color: st.color }}>
+          {Math.round(gp.actual)}%
+          {st.key !== 'completed' && <span className="ml-1 font-normal text-muted">of {Math.round(gp.expected)}% expected today</span>}
+        </span>
+        <span className="font-mono text-[11px] text-muted">{gp.done}/{gp.count} {gp.count === 1 ? 'task' : 'tasks'} complete</span>
+      </div>
+    </div>
   );
 }
 
@@ -177,12 +269,19 @@ export default function Dashboard({ role, me, employees, onOpen, layout = 'cards
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');   // stat-tile category, or 'all'
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [hideSummary, setHideSummary] = useState(false);
   const [memberActOpen, setMemberActOpen] = useState(false);
   const [page, setPage] = useState(0);
   const pageSize = layout === 'list' ? 20 : 12;
 
   const tasks = useMemo(() => Object.values(tasksRaw || {}), [tasksRaw]);
   const groups = useMemo(() => visibleGroups(groupsRaw, me, role), [groupsRaw, me, role]);
+  // When a single group is filtered, roll up ALL its tasks (any stream) for the
+  // overall project/area progress bar.
+  const selectedGroup = (group !== 'all' && group !== '__none__') ? groupsRaw?.[group] : null;
+  const groupTasks = useMemo(
+    () => (selectedGroup ? tasks.filter((t) => t.groupId === group) : []), [tasks, group, selectedGroup]);
   const depts = useMemo(
     () => [...new Set(Object.values(employees || {}).map((e) => e.department).filter(Boolean))].sort(),
     [employees]);
@@ -243,6 +342,8 @@ export default function Dashboard({ role, me, employees, onOpen, layout = 'cards
 
   // Back to page one whenever the filter set or the view changes.
   useEffect(() => { setPage(0); }, [tab, dept, group, state, cat, layout, q]);
+  // Selecting a different group re-shows the overall bar (dismissal is per-group).
+  useEffect(() => { setHideSummary(false); }, [group]);
   const pageCount = Math.max(1, Math.ceil(shown.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
   const pageItems = shown.slice(safePage * pageSize, safePage * pageSize + pageSize);
@@ -259,6 +360,10 @@ export default function Dashboard({ role, me, employees, onOpen, layout = 'cards
 
   return (
     <div className="space-y-4">
+      {selectedGroup && !hideSummary && (
+        <GroupSummary group={selectedGroup} tasks={groupTasks} onClose={() => setHideSummary(true)} />
+      )}
+
       <Stats tasks={base} active={cat} onPick={(k) => setCat((c) => (c === k ? 'all' : k))} />
 
       {(role === 'admin' || role === 'manager') && (
@@ -269,26 +374,31 @@ export default function Dashboard({ role, me, employees, onOpen, layout = 'cards
         {/* Row 1 — streams on the left, admin actions on the right. */}
         <div className="flex flex-wrap items-center gap-2">
           <Tabs value={tab} onChange={(v) => { setTab(v); setCat('all'); }} options={tabs} />
-          {(role === 'admin' || role === 'manager') && (
-            <span className="ml-auto flex flex-wrap items-center gap-2">
-              <button className="btn-ghost text-xs" onClick={() => setMemberActOpen(true)}>Member activities</button>
-              <button className="btn-ghost text-xs" onClick={() => setGroupsOpen(true)}>Manage groups</button>
-              {role === 'admin' && shown.length > 0 && (
-                <AsyncButton className="btn-ghost text-xs" onClick={() => exportRows(shown, [
-                  ['Task', (t) => t.title], ['Department', (t) => t.department],
-                  ['Group', (t) => groupsRaw?.[t.groupId]?.name || ''],
-                  ['Origin', (t) => (t.origin === 'self' ? 'Self assigned' : 'Assigned by admin')],
-                  ['Owner', (t) => employees?.[t.createdBy]?.name || t.createdBy],
-                  ['Members', (t) => Object.keys(t.members || {}).map((id) => employees?.[id]?.name || id).join(', ')],
-                  ['Progress %', (t) => Math.round(statusOf(t).actual)],
-                  ['Expected %', (t) => Math.round(statusOf(t).expected)],
-                  ['Status', (t) => statusOf(t).label],
-                  ['Deadline', (t) => fmtDate(t.deadline)],
-                  ['Days left', (t) => statusOf(t).left]
-                ], `kaarya-tasks-${dept === 'all' ? 'all' : dept}.xlsx`)}>Export view</AsyncButton>
-              )}
-            </span>
-          )}
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            {groups.length > 0 && (
+              <button className="btn-ghost text-xs" onClick={() => setOverviewOpen(true)}>Projects overview</button>
+            )}
+            {(role === 'admin' || role === 'manager') && (
+              <>
+                <button className="btn-ghost text-xs" onClick={() => setMemberActOpen(true)}>Member activities</button>
+                <button className="btn-ghost text-xs" onClick={() => setGroupsOpen(true)}>Manage groups</button>
+              </>
+            )}
+            {role === 'admin' && shown.length > 0 && (
+              <AsyncButton className="btn-ghost text-xs" onClick={() => exportRows(shown, [
+                ['Task', (t) => t.title], ['Department', (t) => t.department],
+                ['Group', (t) => groupsRaw?.[t.groupId]?.name || ''],
+                ['Origin', (t) => (t.origin === 'self' ? 'Self assigned' : 'Assigned by admin')],
+                ['Owner', (t) => employees?.[t.createdBy]?.name || t.createdBy],
+                ['Members', (t) => Object.keys(t.members || {}).map((id) => employees?.[id]?.name || id).join(', ')],
+                ['Progress %', (t) => Math.round(statusOf(t).actual)],
+                ['Expected %', (t) => Math.round(statusOf(t).expected)],
+                ['Status', (t) => statusOf(t).label],
+                ['Deadline', (t) => fmtDate(t.deadline)],
+                ['Days left', (t) => statusOf(t).left]
+              ], `kaarya-tasks-${dept === 'all' ? 'all' : dept}.xlsx`)}>Export view</AsyncButton>
+            )}
+          </span>
         </div>
 
         {/* Row 2 — search + filters on the left, view switch on the right. */}
@@ -371,6 +481,8 @@ export default function Dashboard({ role, me, employees, onOpen, layout = 'cards
 
       <GroupsModal open={groupsOpen} onClose={() => setGroupsOpen(false)} me={me} groupsRaw={groupsRaw} tasks={tasks} />
       <MemberActivitiesModal open={memberActOpen} onClose={() => setMemberActOpen(false)} me={me} tasks={tasks} />
+      <GroupsOverviewModal open={overviewOpen} onClose={() => setOverviewOpen(false)} groups={groups} tasks={tasks}
+                           onPick={(gid) => { setGroup(gid); setCat('all'); }} />
     </div>
   );
 }
