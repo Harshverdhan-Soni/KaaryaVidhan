@@ -1,6 +1,6 @@
 # Project Pulse + KaaryaVidhan Work Log: full context and handover
 
-> **Since 16 Dec 2026 Pulse lives in the KaaryaVidhan repo under `pulse/`.** Installers: `pulse/releases/` (see `INSTALL.md`). Paths below that point to `C:\Widgets\Project_Pulse` describe the old standalone repo, kept as it was.
+> **Since 16 Dec 2026 Pulse lives in the KaaryaVidhan repo under `pulse/`.** Installer: `pulse/releases/Project Pulse v1.6.0/Install.bat`, one step for new and existing PCs (see `INSTALL.md`). Paths below that point to `C:\Widgets\Project_Pulse` describe the old standalone repo, kept as it was.
 
 **State as of 16 Dec 2026:** Project Pulse **v1.6.0** syncs with **KaaryaVidhan** (Employee ID + PIN) by default; the Firestore Work Log path stays selectable until Work Log is retired (KaaryaVidhan integration Phase 5). The Work Log web page (`index.html`, 7 Dec build) is still in production use.
 Read this first. It is the context needed to continue work without the original chat.
