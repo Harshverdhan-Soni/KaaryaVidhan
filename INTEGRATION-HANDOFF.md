@@ -220,4 +220,6 @@ the manager. Editable and resubmittable until approved (C5). **Team** tab =
 Daily logs + Weekly reports (approve / send back with a remark). Word download
 uses the same official template as Work Log. No rule changes.
 
-Next: **Phase 4 — Pulse switch** (with token revocation in the functions first).
+**Phase 4 done (16 Dec 2026):** functions 1.7.0 deployed (setPin/deleteEmployees revoke refresh tokens; changing your own PIN returns a fresh token). Project Pulse **v1.6.0** syncs with KaaryaVidhan: `C:\Widgets\Project_Pulse\pulse\kaarya.js`, commit d45ec6f in the Project_Pulse repo; update folder `Project Pulse v1.6.0 (update)`. PCs already on the Work Log stay on it until the user presses "Switch to KaaryaVidhan" in Pulse Settings.
+
+Next: **Phase 5 — import Work Log data and retire Work Log.**
