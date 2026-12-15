@@ -225,6 +225,30 @@ hash is unchanged. If you edit a function and it reports `Skipped (No changes
 detected)`, bump `functions/package.json` version to force it. This has bitten
 this project repeatedly.
 
+### Local test mode and rules tests (never touches live data)
+
+Needs **JDK 21 or newer** (Firebase CLI 15 refuses older Java) and the Firebase CLI.
+
+```powershell
+npm run test:rules      # rules tests on a throwaway emulator, then it shuts down
+npm run test:rules:running   # same tests, when `npm run emulators` is already running
+```
+
+To click around the app against fake data:
+
+```powershell
+npm run emulators       # terminal 1, leave running (Emulator UI: http://127.0.0.1:4000)
+npm run seed:emulator   # terminal 2, once per emulator start: loads the rules + test org
+npm run dev:test        # terminal 2: the app, with an orange TEST MODE strip
+```
+
+Test accounts all use PIN `1111`: `ADM01` admin, `CH01` Centre Head (view all),
+`FLA01` manager of `EMP01`/`EMP02`, `EMP03` reports to `CH01`. Settings live in
+`.env.emulator` (committed; it holds no secrets and uses the `demo-kaarya`
+project id, which the emulators never connect to a real project). A production
+`npm run build` contains none of this. The push trigger warns about its region in
+the emulator; that is expected and harmless.
+
 ### `.env` (root, never committed)
 
 ```

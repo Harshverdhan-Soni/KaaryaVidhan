@@ -6,6 +6,9 @@
       "$empId": {
         "lastLogin": {
           ".write": "auth.uid === $empId"
+        },
+        "viewAll": {
+          ".validate": "newData.isBoolean()"
         }
       }
     },
@@ -73,6 +76,16 @@
             },
             "reworkNote": {
               ".write": "auth.token.role === 'admin' || root.child('tasks/'+$taskId+'/createdBy').val() === auth.uid"
+            },
+            "objective": {
+              ".validate": "newData.isString() && newData.val().length <= 1000"
+            },
+            "due": {
+              ".validate": "newData.isNumber()"
+            },
+            "deps": {
+              ".write": "root.child('tasks/'+$taskId+'/members/'+auth.uid+'/state').val() === 'accepted'",
+              ".validate": "newData.isString() && newData.val().length <= 500"
             }
           }
         },
@@ -108,7 +121,10 @@
       "$taskId": {
         "$id": {
           ".write": "auth != null && !data.exists()",
-          ".validate": "newData.child('empId').val() === auth.uid && newData.hasChildren(['actId','empId','from','to','delta','at'])"
+          ".validate": "newData.child('empId').val() === auth.uid && newData.hasChildren(['actId','empId','from','to','delta','at'])",
+          "corrects": {
+            ".validate": "newData.isString() && root.child('updates/'+$taskId+'/'+newData.val()+'/empId').val() === auth.uid && newData.parent().child('delta').val() < 0"
+          }
         }
       }
     },
@@ -154,6 +170,108 @@
       "$uid": {
         ".read": "auth.uid === $uid",
         ".write": "auth.uid === $uid"
+      }
+    },
+    "dailyLogs": {
+      "$empId": {
+        ".read": "auth != null && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && (auth.uid === $empId || (auth.token.role === 'admin' || root.child('employees/'+$empId+'/managerId').val() === auth.uid || root.child('employees/'+auth.uid+'/viewAll').val() === true))",
+        "$date": {
+          ".validate": "$date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+          "$id": {
+            ".write": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false",
+            ".validate": "newData.child('at').isNumber() && (newData.hasChild('taskId') ? newData.hasChild('actId') && !newData.hasChild('tag') : newData.hasChild('tag') && !newData.hasChild('actId') && !newData.hasChild('pct'))",
+            "taskId": {
+              ".validate": "newData.isString() && ((data.exists() && data.val() === newData.val()) || root.child('tasks/'+newData.val()+'/members/'+$empId+'/state').val() === 'accepted')"
+            },
+            "actId": {
+              ".validate": "newData.isString() && ((data.exists() && data.val() === newData.val() && newData.parent().child('taskId').val() === data.parent().child('taskId').val()) || root.child('tasks/'+newData.parent().child('taskId').val()+'/activities/'+newData.val()).exists())"
+            },
+            "from": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "pct": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "updId": {
+              ".validate": "newData.isString()"
+            },
+            "minutes": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1440"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            },
+            "star": {
+              ".validate": "newData.isBoolean()"
+            },
+            "tag": {
+              ".validate": "newData.val() === 'achievement' || newData.val() === 'other'"
+            },
+            "src": {
+              ".validate": "newData.val() === 'worklog'"
+            },
+            "srcId": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "editedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "plans": {
+      "$empId": {
+        ".read": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false",
+        ".write": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false"
+      }
+    },
+    "wrapups": {
+      "$empId": {
+        ".read": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false",
+        ".write": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false",
+        "$monday": {
+          ".validate": "$monday.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        }
+      }
+    },
+    "reports": {
+      "$empId": {
+        ".read": "auth != null && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && (auth.uid === $empId || (auth.token.role === 'admin' || root.child('employees/'+$empId+'/managerId').val() === auth.uid || root.child('employees/'+auth.uid+'/viewAll').val() === true))",
+        "$monday": {
+          ".validate": "$monday.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+          "status": {
+            ".write": "(auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && newData.val() === 'submitted' && root.child('reports/'+$empId+'/'+$monday+'/status').val() !== 'approved') || (auth != null && auth.uid !== $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && (auth.token.role === 'admin' || root.child('employees/'+$empId+'/managerId').val() === auth.uid || root.child('employees/'+auth.uid+'/viewAll').val() === true) && (newData.val() === 'approved' || newData.val() === 'returned') && (data.val() === 'submitted' || data.val() === 'approved'))",
+            ".validate": "(newData.val() === 'submitted' && newData.parent().child('current').exists()) || newData.val() === 'approved' || newData.val() === 'returned'"
+          },
+          "current": {
+            ".write": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && root.child('reports/'+$empId+'/'+$monday+'/status').val() !== 'approved'",
+            ".validate": "newData.isString() && newData.parent().child('versions/'+newData.val()).exists()"
+          },
+          "submittedAt": {
+            ".write": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && root.child('reports/'+$empId+'/'+$monday+'/status').val() !== 'approved'",
+            ".validate": "newData.isNumber()"
+          },
+          "versions": {
+            "$vid": {
+              ".write": "auth != null && auth.uid === $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && !data.exists() && root.child('reports/'+$empId+'/'+$monday+'/status').val() !== 'approved'",
+              ".validate": "newData.hasChildren(['json','at']) && newData.child('json').isString() && newData.child('json').val().length <= 500000 && newData.child('at').isNumber()"
+            }
+          },
+          "review": {
+            ".write": "auth != null && auth.uid !== $empId && root.child('employees/'+auth.uid).exists() && root.child('employees/'+auth.uid+'/active').val() !== false && (auth.token.role === 'admin' || root.child('employees/'+$empId+'/managerId').val() === auth.uid || root.child('employees/'+auth.uid+'/viewAll').val() === true)",
+            ".validate": "newData.hasChildren(['by','at']) && newData.child('by').val() === auth.uid && newData.child('at').isNumber() && (!newData.hasChild('remark') || (newData.child('remark').isString() && newData.child('remark').val().length <= 2000))"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }
