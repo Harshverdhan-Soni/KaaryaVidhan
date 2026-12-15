@@ -13,10 +13,10 @@ backups/
 
 # Companion apps staged for incremental integration into KaaryaVidhan
 # (tracked outside git for now; will be added to the repo as they are merged in)
-/Project Pulse v1.4.0/
-/Project Pulse v1.5.9 (update)/
 /worklogledgerfirebase10-progress-download/
 
 # Project Pulse (desktop app) lives in pulse/; its test output and local copies stay out of git
 pulse/tests/out/
 pulse/tests/wl/index.html
+# Pulse installers (large binaries): kept on disk in pulse/releases/, not in git
+pulse/releases/
