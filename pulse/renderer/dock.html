@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Project Pulse</title>
+<style>
+  /* The corner icon (same build as Now-Next v3.4's): project colour, ring = this week's commitments done / planned, number = left */
+  :root{--c:0, 229, 255}
+  html,body{margin:0; height:100%; background:transparent; overflow:hidden; user-select:none; font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+  .orb{position:absolute; inset:7px; border-radius:50%; cursor:pointer; outline:none; display:grid; place-items:center;
+    background:conic-gradient(rgb(var(--c)) 0 calc(var(--d, 0) * 1turn), rgb(255,70,100) 0 calc(var(--m, 0) * 1turn), rgba(255,255,255,.14) 0);
+    box-shadow:0 0 6px rgba(var(--c), .75), 0 2px 6px rgba(0,0,0,.45); transition:transform .18s, box-shadow .3s}
+  .orb::before{content:""; position:absolute; inset:3px; border-radius:50%;
+    background:radial-gradient(120% 120% at 20% 10%, rgba(var(--c), .35), rgba(14,18,36,.92) 60%); backdrop-filter:blur(8px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  .orb:hover, .orb:focus-visible{transform:scale(1.07); box-shadow:0 0 7px rgba(var(--c), .95), 0 2px 5px rgba(0,0,0,.45)}
+  .orb:active{transform:scale(.96)}
+  .mid{position:relative; display:flex; flex-direction:column; align-items:center; line-height:1; color:#eef3ff; text-shadow:0 0 4px rgba(var(--c), .8)}
+  #t{font:700 15px/1 "Cascadia Mono",Consolas,monospace; letter-spacing:-.02em}
+  #u{font-size:7.5px; letter-spacing:.14em; margin-top:2px; color:rgba(var(--c),1); font-weight:700}
+  .chev{position:absolute; width:12px; height:12px; opacity:0; transition:opacity .2s, transform .25s}
+  .orb:hover .chev{opacity:.9}
+  .chev path{fill:none; stroke:#fff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round}
+  body.r .chev{left:-1px} body.l .chev{right:-1px}
+  body.l .chev{transform:rotate(180deg)} body.r.open .chev{transform:rotate(180deg)} body.l.open .chev{transform:none}
+  /* badges: amber = due today / overdue, blue = a check-in is waiting */
+  .dot{position:absolute; width:10px; height:10px; border-radius:50%; border:2px solid rgba(14,18,36,.95); display:none}
+  #due{top:5px; right:7px} body.l #due{right:auto; left:7px}
+  #chk{top:5px; left:7px} body.l #chk{left:auto; right:7px}
+  #due.on{display:block; background:rgb(255,190,40); box-shadow:0 0 6px rgb(255,190,40)}
+  #chk.on{display:block; background:rgb(61,139,255); box-shadow:0 0 6px rgb(61,139,255)}
+  .pin{position:absolute; bottom:2px; left:50%; width:12px; height:12px; margin-left:-6px; display:none}
+  .pin path{fill:#fff; stroke:rgba(14,18,36,.9); stroke-width:1.5}
+  body.pinned .pin{display:block}
+  /* red pulse: a commitment is overdue, or last week's items are still unmarked */
+  body.over .orb{animation:alarm 1.2s ease-in-out infinite}
+  body.alert .orb{animation:alarm .8s ease-in-out 6}
+  @keyframes alarm{50%{box-shadow:0 0 8px rgba(255,70,100,1), 0 0 3px rgba(255,70,100,1); transform:scale(1.05)}}
+  @media (prefers-reduced-motion:reduce){.orb{animation:none!important; transition:none}}
+</style>
+</head>
+<body class="r">
+  <div class="orb" id="orb" role="button" tabindex="0" aria-label="Project Pulse — click to show or tuck the widget">
+    <div class="mid"><span id="t">--</span><span id="u"></span></div>
+    <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2 4 6l4 4"/></svg>
+    <i class="dot" id="due"></i><i class="dot" id="chk"></i>
+    <svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6l-1 7 4 3v2H6v-2l4-3z M11 14h2v8h-2z"/></svg>
+  </div>
+<script src="dock.js"></script>
+</body>
+</html>

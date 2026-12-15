@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Project Pulse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="crystal" id="crystal">
+  <i class="sheen" aria-hidden="true"></i>
+
+  <!-- WORK ON NEXT view -->
+  <section class="view now" id="viewNow">
+    <div class="orb"><span class="dot"></span><b>PULSE</b></div>
+    <div class="mid">
+      <div class="eyebrow">
+        <span>WORK ON NEXT</span>
+        <button class="datelink" id="projName" type="button" title="Open this project in the dashboard">—</button>
+        <button class="score" id="scoreChip" type="button" aria-describedby="why">score <b id="scoreVal">0</b></button>
+        <span class="pinmark" id="pinMark" hidden>📌 PINNED</span>
+        <span id="saveState" class="src ok" title="Saved on this PC">SAVED</span>
+        <span class="daymins" id="todayM" title="Hours logged today — target 8 h on working days"><span class="tb"><i id="todayFill"></i></span><span id="todayTxt">—</span></span>
+      </div>
+      <h1 id="name" title="Click to log progress (L)">Loading…</h1>
+      <div class="foot">
+        <div class="bar"><div id="fill"></div></div>
+        <div class="footrow">
+          <div class="next" id="nextLine"><b>THEN ›</b> <strong id="nName">—</strong> <span id="nMeta"></span></div>
+          <div class="ask" id="ask" hidden>
+            <span class="q" id="askQ"></span>
+            <button type="button" class="am ok" id="askGo"></button>
+            <button type="button" class="alater" id="askLater" title="Remind me later">later</button>
+          </div>
+          <button type="button" class="logbtn" id="logBtn" title="Log progress on this activity (L)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log progress</button>
+        </div>
+      </div>
+      <div class="why" id="why" role="tooltip" hidden></div>
+    </div>
+    <div class="right">
+      <div class="clock" id="clock"><span id="clkHM">--:--</span><span class="sec" id="clkS">:--</span><span class="ap" id="clkAP"></span></div>
+      <div class="range" id="range">—</div>
+      <div class="left" id="left">—</div>
+    </div>
+  </section>
+
+  <!-- LOG PROGRESS view -->
+  <section class="view logv" id="viewLog" hidden>
+    <div class="thead"><b>LOG PROGRESS</b><span id="logTitle"></span></div>
+    <form class="tadd" id="logForm" autocomplete="off">
+      <div class="arow">
+        <span class="pctbox"><input type="range" id="lgPct" min="0" max="100" step="5" aria-label="Percent complete"><output id="lgPctOut">0%</output></span>
+        <label class="minsbox" title="Time you spent on this activity (minutes) — counts in the Work Log Dashboard"><span>⏱</span><input id="lgMins" type="number" min="0" max="1440" step="5" inputmode="numeric" placeholder="min" aria-label="Time spent in minutes"><span>min</span></label>
+        <input id="lgRemark" type="text" maxlength="400" spellcheck="true" placeholder="One-line remark: what moved?" aria-label="Remark">
+        <button class="btn" type="submit">Save</button>
+        <button class="link" id="lgCancel" type="button">close</button>
+      </div>
+      <div class="arow small">
+        <span class="lbl">Status</span>
+        <span class="chips" id="lgStatus" role="radiogroup" aria-label="Status"></span>
+        <span class="lbl" id="lgCLbl" hidden>Commitment</span>
+        <span class="chips" id="lgCommit" role="radiogroup" aria-label="This week's commitment" hidden></span>
+        <button type="button" class="chipbtn star" id="lgStar" aria-pressed="false" title="Mark this entry as a key achievement — it goes into the weekly report's Key Achievements">★ Key achievement</button>
+        <span class="status" id="lgMsg"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- SETTINGS view (window) -->
+  <section class="view settings" id="viewSettings" hidden>
+    <div class="srow small">
+      <label class="tg"><input type="checkbox" id="onTop"> Always on top</label>
+      <label class="tg"><input type="checkbox" id="atLogin"> Start with Windows</label>
+      <label class="tg"><input type="checkbox" id="optRem"> Check-in reminders</label>
+      <label class="op" for="opacity">Opacity <input type="range" id="opacity" min="15" max="100" step="1" value="86"><output id="opVal">86%</output></label>
+    </div>
+    <div class="srow small">
+      <span class="sizes">Size
+        <button class="btn mini" data-size="720" type="button">S</button>
+        <button class="btn mini" data-size="960" type="button">M</button>
+        <button class="btn mini" data-size="1200" type="button">L</button>
+      </span>
+      <span class="sizes" role="group" aria-label="Corner dock">Corner dock
+        <button class="btn mini" data-dock="" type="button" title="Free-floating widget">Off</button>
+        <button class="btn mini" data-dock="tl" type="button" title="Top-left corner">↖</button>
+        <button class="btn mini" data-dock="tr" type="button" title="Top-right corner">↗</button>
+        <button class="btn mini" data-dock="bl" type="button" title="Bottom-left corner">↙</button>
+        <button class="btn mini" data-dock="br" type="button" title="Bottom-right corner">↘</button>
+      </span>
+      <label class="tg" id="dockAutoL" title="Pinned: the card stays on screen until you click the corner icon"><input type="checkbox" id="dockAuto"> Keep on screen (pin)</label>
+      <span class="status" id="setStatus"></span>
+      <button class="link" id="moreSet" type="button" title="Profile, check-in times, score weights and backups">more settings</button>
+    </div>
+  </section>
+
+  <nav class="tools" aria-label="Widget controls">
+    <span class="miniclock" id="miniClk" hidden></span>
+    <button id="tAdd" title="Add a project, activity or commitment (N)" aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="tPin" title="Pin this activity as Work on next" aria-label="Pin"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6"/></svg></button>
+    <button id="tDock" title="Dock to a corner as a small icon" aria-label="Dock to a corner"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 9l6.5 6.5M16 10.5V16h-5.5"/></svg></button>
+    <button id="tKeep" hidden title="Keep on screen (pin)" aria-label="Keep on screen"><svg viewBox="0 0 24 24"><path d="M12 3v3M5 9h14M7 9l1.5 7h7L17 9M12 16v5"/></svg></button>
+    <button id="tReport" title="Weekly Work Report (.docx)" aria-label="Weekly report"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></button>
+    <button id="tSync" hidden title="Refresh from your Work Log now (F5)" aria-label="Refresh from Work Log"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/></svg></button>
+    <button id="tSet" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+    <button id="tMin" title="Minimise" aria-label="Minimise"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="tClose" title="Quit widget" aria-label="Quit widget"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </nav>
+</div>
+
+<button class="slidetab" id="slideTab" type="button" title="Dashboard (D)" aria-expanded="false" aria-controls="drawer">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span id="tabTxt">DASHBOARD</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+
+<!-- DASHBOARD: slides out below the card -->
+<section class="drawer" id="drawer" aria-label="Dashboard">
+  <header class="dhead">
+    <div class="dtitle"><b id="dTitle">THIS WEEK</b><span id="dSub"></span></div>
+    <nav class="dtabs" role="tablist" aria-label="Dashboard">
+      <button class="dtab chk" id="tabCheck" type="button" role="tab" hidden>Check-in</button>
+      <button class="dtab" data-tab="week" type="button" role="tab">This week</button>
+      <button class="dtab" data-tab="dlog" type="button" role="tab">Daily log</button>
+      <button class="dtab" data-tab="projects" type="button" role="tab">Projects</button>
+      <button class="dtab" data-tab="history" type="button" role="tab">History</button>
+      <button class="dtab" data-tab="report" type="button" role="tab">Report</button>
+      <button class="dtab" data-tab="settings" type="button" role="tab">Settings</button>
+    </nav>
+    <button class="dclose" id="dClose" type="button" title="Close panel (Esc)" aria-label="Close panel"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+  </header>
+  <div class="dbody" id="dBody"></div>
+  <footer class="dfoot"><span class="dsum" id="dSum"></span><span class="dbtns" id="dBtns"></span></footer>
+</section>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="dash.js"></script>
+<script src="kv-import.js"></script>
+<script src="import.js"></script>
+<script src="checkin.js"></script>
+<script src="wl.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+{
+  "name": "project-pulse",
+  "productName": "Project Pulse",
+  "version": "1.6.0",
+  "description": "Crystal desktop widget: project-wise progress, weekly commitments and what to work on next",
+  "main": "main.js",
+  "author": "Harshverdhan",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "in.harshverdhan.projectpulse",
+    "productName": "Project Pulse",
+    "files": [
+      "main.js",
+      "store.js",
+      "worklog.js",
+      "kaarya.js",
+      "report.js",
+      "zip.js",
+      "preload.js",
+      "renderer/**/*",
+      "report/**/*",
+      "icon.png",
+      "icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "extraResources": [
+      {
+        "from": "icon.ico",
+        "to": "icon.ico"
+      }
+    ]
+  }
+}

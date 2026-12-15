@@ -1,0 +1,6 @@
+const M = (f) => f;
+module.exports = [
+  ['logs', null, 1500, M(({ MOCK }) => { const p = MOCK.state.projects[1]; for (const [n, note] of [[70,'Development Started and Presented the First Cut of the application to Director Sir.'],[100,'Application design and development upto book download feature has been ended.'],[0,'New assignment added'],[85,'Prepared New App Widget and Now it aligns with Dailyworklogledger']]) MOCK.state.dailyLogs.push({ id: 'l' + n + Math.random(), date: '2026-12-02', projectId: p.id, activityId: p.activities[0].id, pct: n, status: n === 100 ? 'Completed' : n ? 'In Progress' : 'Not Started', hours: n === 85 ? 3 : 0, note, starAchievement: n === 85 }); MOCK.ut++; })],
+  ['scroll', `document.querySelector('nav.tabs button[data-tab=daily]').click(); await new Promise(r=>setTimeout(r,300)); const h=[...document.querySelectorAll('h2')].find(h=>/Entries for/.test(h.textContent)); window.scrollTo(0, h.getBoundingClientRect().top+scrollY-150); const rows=[...h.closest('.card').querySelectorAll('tbody tr')]; return rows.map(r=>{const t=[...r.children].map(td=>Math.round(td.getBoundingClientRect().bottom)); return new Set(t).size===1})`, 400, 'wl'],
+  ['wlshot:a2-entries', '', 200],
+];

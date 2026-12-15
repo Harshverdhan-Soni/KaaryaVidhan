@@ -16,3 +16,7 @@ backups/
 /Project Pulse v1.4.0/
 /Project Pulse v1.5.9 (update)/
 /worklogledgerfirebase10-progress-download/
+
+# Project Pulse (desktop app) lives in pulse/; its test output and local copies stay out of git
+pulse/tests/out/
+pulse/tests/wl/index.html
