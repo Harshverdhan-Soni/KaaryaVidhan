@@ -17,7 +17,7 @@ KaaryaVidhan as features, then switch **Project Pulse** (the Windows desktop
 widget) to sync against KaaryaVidhan instead of its own Firestore, and finally
 retire the standalone Work Log page. KaaryaVidhan (React + Vite + Tailwind +
 Firebase Realtime Database + roles + rules + PIN auth) is the base everything
-moves onto. **Integration status: decisions C1–C7 locked (15 Dec 2026); Phases 1–2 built.**
+moves onto. **Integration status: decisions C1–C7 locked (15 Dec 2026); Phases 1–2 and 3a built.**
 
 ## 2. The three applications
 
@@ -202,4 +202,13 @@ for the slider and the Daily Log (C1 auto-approval lives there);
 `contributions()` subtracts corrections. Tests: `npm run test:logic`.
 Deploy order: rules first (`npx firebase deploy --only database`), then the app.
 
-Next: **Phase 3 — This Week, wrap-up and the weekly report.**
+Phase 3a: **This Week** tab (`ThisWeek.jsx`: ★ active list, ⚡ urgent, ▲▼
+order, NOW pin that My Day opens on, due-date risk, commitments with
+done/partly/missed/defer and carry-over, plans for next week) and **Wrap-up**
+tab (`WrapUp.jsx`: sections 1-12; 1, 2, 3, 6, 8, 10, 11 fill from logs and
+plans, one row per project per C7; edits and removals stick). Data in
+`/plans/{empId}` and `/wrapups/{empId}/{monday}` (owner only, rules from Phase 1).
+Activity `due` stays the assigner's; your own target lives in
+`plans/{empId}/flags/{taskId~actId}/due`. No rule changes in 3a.
+
+Next: **Phase 3b — the weekly report: build, polish, submit, review, Word download.**

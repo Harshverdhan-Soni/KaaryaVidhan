@@ -9,6 +9,8 @@ import TaskForm from './pages/TaskForm';
 import Templates from './pages/Templates';
 import MyDay from './pages/MyDay';
 import TeamLogs from './pages/TeamLogs';
+import ThisWeek from './pages/ThisWeek';
+import WrapUp from './pages/WrapUp';
 import { Avatar, Modal, Field, ThemeToggle } from './components/ui';
 import { LogoMark } from './components/Logo';
 import NotificationBell from './components/NotificationBell';
@@ -98,6 +100,7 @@ export default function App() {
   const { me, role, loading, logout } = useAuthed();
   const employees = useDb('employees', !!me);
   const [view, setView]     = useState('tasks');
+  const [logTarget, setLogTarget] = useState(null);   // This Week's "Log" opens My Day on that activity
   const [layout, setLayout] = useState('cards');   // cards | list — shared across Tasks & Templates
   const [open, setOpen]     = useState(null);   // open task id
   const [form, setForm]     = useState(false);
@@ -115,6 +118,8 @@ export default function App() {
   const tabs = [
     ['tasks', 'Tasks'],
     ['myday', 'My Day'],
+    ['week', 'This Week'],
+    ['wrapup', 'Wrap-up'],
     ...(seesTeam ? [['team', 'Team logs']] : []),
     ...(isAdmin ? [['people', 'Employees']] : []),
     ...(isAdmin || role === 'manager' ? [['templates', 'Templates']] : [])
@@ -137,7 +142,7 @@ export default function App() {
             <div className="mb-4 flex items-center gap-2">
               <div className="inline-flex flex-wrap gap-1 rounded-xl bg-blue/[.07] p-1">
                 {tabs.map(([v, l]) => (
-                  <button key={v} className={`tab ${view === v ? 'tab-on' : ''}`} onClick={() => setView(v)}>{l}</button>
+                  <button key={v} className={`tab ${view === v ? 'tab-on' : ''}`} onClick={() => { setLogTarget(null); setView(v); }}>{l}</button>
                 ))}
               </div>
               {view === 'tasks' && (
@@ -148,7 +153,11 @@ export default function App() {
             </div>
 
             {view === 'myday'
-              ? <MyDay me={me} />
+              ? <MyDay me={me} logTarget={logTarget} />
+              : view === 'week'
+              ? <ThisWeek me={me} onLog={(t) => { setLogTarget(t); setView('myday'); }} />
+              : view === 'wrapup'
+              ? <WrapUp me={me} />
               : view === 'team' && seesTeam
               ? <TeamLogs me={me} role={role} employees={employees} />
               : view === 'people' && isAdmin

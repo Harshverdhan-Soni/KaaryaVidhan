@@ -81,6 +81,8 @@ src/lib/
   db.js         EVERY mutation lives here. Nothing writes to RTDB elsewhere.
   progress.js   ALL derived logic: pace, status, the gate rules, validation
   daylog.js     Daily Log logic: dates, 8-hour meter, what deleting an entry may do
+  weekly.js     This Week order/NOW/due risk, commitments, automatic wrap-up rows
+  weeklyDb.js   writes for /plans and /wrapups
   colors.js     colorFor (stable per person) + colorForInTask (unique per task)
   excel.js      employee + template workbook parsing / export
   notify.js     in-app notifications + FCM push registration
@@ -95,6 +97,7 @@ src/components/
 src/pages/
   Login.jsx  Dashboard.jsx  Employees.jsx  TaskDetail.jsx  TaskForm.jsx  Templates.jsx
   MyDay.jsx (Daily Log)  TeamLogs.jsx (read-only team view)
+  ThisWeek.jsx (planning, commitments)  WrapUp.jsx (report sections 1-12)
 
 functions/index.js   10 functions (see below)
 database.rules.json  security rules — the real permission boundary

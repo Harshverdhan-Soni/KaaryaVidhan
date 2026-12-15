@@ -4,6 +4,7 @@ import { addDailyLog, editDailyLog, deleteDailyLog, dailyLogEffect } from '../li
 import {
   isoDate, addDays, mondayOf, fmtMins, fmtDay, entriesOf, dayMinutes, meter, entryError, DAY_TARGET_MIN
 } from '../lib/daylog';
+import { activeList, myActivities, nowThen } from '../lib/weekly';
 import { Chip, ConfirmDialog, Empty } from '../components/ui';
 
 const LEVEL_COLOR = { ok: '#1F8A4C', mid: '#E8801A', low: '#D93025', off: '#5A7391' };
@@ -90,7 +91,7 @@ function myTaskOptions(tasks, me) {
     .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
 }
 
-function LogForm({ me, date, tasks }) {
+function LogForm({ me, date, tasks, start }) {
   const options = useMemo(() => myTaskOptions(tasks, me), [tasks, me]);
   const [general, setGeneral] = useState(false);
   const [taskId, setTaskId] = useState('');
@@ -109,9 +110,16 @@ function LogForm({ me, date, tasks }) {
   const current = Number(task?.activities?.[actId]?.progress) || 0;
   const shown = pct ?? current;
 
+  // This Week's "Log" button, or your NOW activity, picks the task and activity.
+  useEffect(() => {
+    if (start?.taskId && options.some((t) => t.id === start.taskId)) {
+      setGeneral(false); setTaskId(start.taskId); setActId(start.actId);
+    }
+  }, [start?.taskId, start?.actId, start?.at, options.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // A new task or activity starts the slider at where the activity stands.
   useEffect(() => { setPct(null); }, [taskId, actId]);
-  useEffect(() => { if (taskId && !acts.some(([id]) => id === actId)) setActId(acts[0]?.[0] || ''); }, [taskId, acts, actId]);
+  useEffect(() => { if (taskId && acts.length && !acts.some(([id]) => id === actId)) setActId(acts[0]?.[0] || ''); }, [taskId, acts, actId]);
 
   const reset = () => { setMinutes(''); setNote(''); setStar(false); setPct(null); };
   const save = async () => {
@@ -314,17 +322,27 @@ function EditEntry({ me, date, entry, tasks, onDone }) {
   );
 }
 
-export default function MyDay({ me }) {
+export default function MyDay({ me, logTarget }) {
   const today = isoDate();
   const [date, setDate] = useState(today);
   const mon = mondayOf(date);
   const week = useDbRange(`dailyLogs/${me.empId}`, mon, addDays(mon, 6));
   const tasks = useDb('tasks');
+  const plan = useDb(`plans/${me.empId}`);
   const [editing, setEditing] = useState(null);
   const [del, setDel] = useState(null);        // { entry, effect }
   const entries = entriesOf(week?.[date]);
 
   useEffect(() => { setEditing(null); }, [date]);
+
+  // Start on the activity you came here to log, else on your NOW activity from This Week.
+  const start = useMemo(() => {
+    if (logTarget?.taskId) return logTarget;
+    if (!plan || !tasks) return null;
+    const list = activeList(myActivities(tasks, me.empId, plan), plan, [], isoDate());
+    const { now } = nowThen(list, plan);
+    return now ? { taskId: now.taskId, actId: now.actId, at: 0 } : null;
+  }, [logTarget, plan === null, tasks === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const askDelete = async (entry) => {
     const effect = entry.taskId && entry.updId ? await dailyLogEffect(me, entry).catch(() => 'logOnly') : 'logOnly';
@@ -358,7 +376,7 @@ export default function MyDay({ me }) {
       <DayMeter week={week} date={date} onPick={(d) => setDate(d > today ? today : d)} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <LogForm me={me} date={date} tasks={tasks} />
+        <LogForm me={me} date={date} tasks={tasks} start={start} />
         <div className="card p-4">
           <h3 className="font-display font-semibold">Entries <span className="font-mono text-xs text-muted">{entries.length}</span></h3>
           {entries.length === 0 ? (

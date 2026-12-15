@@ -12,7 +12,7 @@
     "seed:emulator": "node scripts/seed-emulator.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-kaarya-test \"node --test tests/rules.test.mjs\"",
     "test:rules:running": "node --test tests/rules.test.mjs",
-    "test:logic": "node --test tests/logic.test.mjs"
+    "test:logic": "node --test tests/logic.test.mjs tests/weekly.test.mjs"
   },
   "dependencies": {
     "firebase": "^10.12.2",
