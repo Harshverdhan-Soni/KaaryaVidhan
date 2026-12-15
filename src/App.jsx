@@ -15,7 +15,8 @@ import { Avatar, Modal, Field, ThemeToggle } from './components/ui';
 import { LogoMark } from './components/Logo';
 import NotificationBell from './components/NotificationBell';
 import { httpsCallable } from 'firebase/functions';
-import { fns } from './lib/firebase';
+import { fns, auth } from './lib/firebase';
+import { signInWithCustomToken } from 'firebase/auth';
 
 function Header({ me, role, onLogout, onProfile, onOpenTask, onHome }) {
   return (
@@ -65,7 +66,11 @@ function ProfileModal({ open, onClose, me, role }) {
   const [pin, setPin] = useState('');
   const [msg, setMsg] = useState('');
   const save = async () => {
-    try { await httpsCallable(fns, 'setPin')({ empId: me.empId, pin }); setMsg('PIN changed.'); setPin(''); }
+    try {
+      const { data } = await httpsCallable(fns, 'setPin')({ empId: me.empId, pin });
+      if (data?.token) await signInWithCustomToken(auth, data.token);   // other devices are signed out; this one stays in
+      setMsg('PIN changed. Other devices are signed out.'); setPin('');
+    }
     catch { setMsg('Could not change your PIN.'); }
   };
   return (

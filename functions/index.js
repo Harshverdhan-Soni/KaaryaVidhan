@@ -209,8 +209,23 @@ export const setPin = onCall(async (req) => {
 
   await db().ref(`pins/${empId}`).set(hash(empId, pin));
   await db().ref(`_gate/${empId}`).remove();
+  // A new PIN signs this person out everywhere else (other browsers, Pulse).
+  // Sessions end when their current hour-long token runs out.
+  await revokeSessions(empId);
+  // Changing your own PIN keeps you signed in here: hand back a fresh token.
+  if (req.auth.uid === empId) {
+    const emp = (await db().ref(`employees/${empId}`).get()).val() || {};
+    const token = await getAuth().createCustomToken(empId, { role: emp.role || 'employee', department: emp.department || '' });
+    return { ok: true, token };
+  }
   return { ok: true };
 });
+
+/** Ends every session of a person. Someone who never signed in has none: that is fine. */
+async function revokeSessions(empId) {
+  try { await getAuth().revokeRefreshTokens(empId); }
+  catch (e) { if (e?.code !== 'auth/user-not-found') throw e; }
+}
 
 /**
  * One-time bootstrap for the very first admin, since there is no admin yet to
@@ -290,6 +305,7 @@ export const deleteEmployees = onCall(async (req) => {
     await scrubEmployeeFromTasks(id, patch);
   }
   await db().ref().update(patch);
+  for (const id of ids) await revokeSessions(id);   // deleted people are signed out everywhere
   return { deleted: ids.length };
 });
 
@@ -312,6 +328,7 @@ export const deleteTasks = onCall(async (req) => {
     patch[`audit/${id}`] = null;
   }
   await db().ref().update(patch);
+  for (const id of ids) await revokeSessions(id);   // deleted people are signed out everywhere
   return { deleted: ids.length };
 });
 

@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from 'react';
 import { httpsCallable } from 'firebase/functions';
-import { fns } from '../lib/firebase';
+import { fns, auth } from '../lib/firebase';
+import { signInWithCustomToken } from 'firebase/auth';
 import { useAuthed } from '../lib/auth';
 import { Avatar, Chip, Modal, Field, Empty, AsyncButton, DangerConfirm } from '../components/ui';
 import { parseEmployeeWorkbook, linkManagers, downloadTemplate, exportRows } from '../lib/excel';
@@ -457,7 +458,8 @@ function PinModal({ emp, onClose }) {
   if (!emp) return null;
   const save = async () => {
     try {
-      await httpsCallable(fns, 'setPin')({ empId: emp.empId, pin });
+      const { data } = await httpsCallable(fns, 'setPin')({ empId: emp.empId, pin });
+      if (data?.token) await signInWithCustomToken(auth, data.token);   // your own PIN: stay signed in here
       setMsg(`PIN reset for ${emp.name}.`); setPin('');
     } catch { setMsg('Could not reset that PIN.'); }
   };
