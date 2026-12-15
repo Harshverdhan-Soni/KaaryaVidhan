@@ -6,10 +6,11 @@ import {
   effRows, SECTIONS, RESOURCE_TYPES
 } from '../lib/weekly';
 import { saveSection, dismissAuto, restoreAuto, saveWrapFields } from '../lib/weeklyDb';
+import { OVERALL } from '../lib/report';
 import { Chip, Empty } from '../components/ui';
+import ReportPanel from './Report';
 
 const SUMMARY = [
-  ['overall_progress', 'Overall progress'],
   ['major_deliverables', 'Major deliverables'],
   ['key_risks', 'Key risks'],
   ['support_required', 'Support required'],
@@ -121,11 +122,11 @@ function SectionTable({ me, monday, skey, stored, auto, dismissed, hint }) {
   );
 }
 
-export default function WrapUp({ me }) {
+/** Everything a week's wrap-up and report are built from. Shared by both views. */
+export function useWeekData(me, monday) {
   const today = isoDate();
-  const thisMon = mondayOf(today);
-  const [monday, setMonday] = useState(thisMon);
-  const wrap = useDb(`wrapups/${me.empId}/${monday}`) || {};
+  const wrapRaw = useDb(`wrapups/${me.empId}/${monday}`);
+  const wrap = wrapRaw || {};
   const from = wrap.from || monday;
   const to = wrap.to || addDays(monday, 6);
   const tasks = useDb('tasks');
@@ -135,7 +136,6 @@ export default function WrapUp({ me }) {
   const logsRaw = useDbRange(`dailyLogs/${me.empId}`, addDays(from < monday ? from : monday, -35), to > today ? to : today);
   const logs = useMemo(() => flattenLogs(logsRaw), [logsRaw]);
   const ctx = { tasks: tasks || {}, groups: groups || {}, updates: updates || {}, empId: me.empId, from, to, today };
-
   const auto = useMemo(() => {
     const acts = myActivities(tasks, me.empId, plan);
     return {
@@ -147,7 +147,42 @@ export default function WrapUp({ me }) {
       notes: notesFor(logs, ctx)
     };
   }, [logs, tasks, groups, updates, plan, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { wrap, from, to, logs, ctx, auto };
+}
 
+/** The "Weekly report" tab: one week, two steps (wrap-up notes, then the report). */
+export default function WeeklyReport({ me }) {
+  const thisMon = mondayOf(isoDate());
+  const [monday, setMonday] = useState(thisMon);
+  const [mode, setMode] = useState('wrap');
+  const week = useWeekData(me, monday);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div>
+          <h2 className="font-display text-lg font-semibold">Weekly report</h2>
+          <p className="text-xs text-muted">Week of {fmtDay(monday)} · {fmtDay(week.from)} to {fmtDay(week.to)}</p>
+        </div>
+        <div className="inline-flex gap-1 rounded-xl bg-blue/[.07] p-1">
+          <button className={`tab !py-1.5 text-xs ${mode === 'wrap' ? 'tab-on' : ''}`} onClick={() => setMode('wrap')}>1 · Wrap-up</button>
+          <button className={`tab !py-1.5 text-xs ${mode === 'report' ? 'tab-on' : ''}`} onClick={() => setMode('report')}>2 · Report</button>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <button className="btn-ghost !px-2.5 text-xs" onClick={() => setMonday(addDays(monday, -7))}>‹ Prev week</button>
+          <button className="btn-ghost !px-2.5 text-xs" disabled={monday >= thisMon} onClick={() => setMonday(addDays(monday, 7))}>Next week ›</button>
+          <button className="btn-ghost !px-2.5 text-xs" disabled={monday === thisMon} onClick={() => setMonday(thisMon)}>This week</button>
+        </div>
+      </div>
+      {mode === 'wrap'
+        ? <WrapUp me={me} monday={monday} week={week} />
+        : <ReportPanel me={me} monday={monday} week={week} />}
+    </div>
+  );
+}
+
+function WrapUp({ me, monday, week }) {
+  const thisMon = mondayOf(isoDate());
+  const { wrap, from, to, auto } = week;
   const sections = wrap.sections || {};
   const dismissed = wrap.dismissed || {};
   const table = (skey, hint) => (
@@ -157,18 +192,6 @@ export default function WrapUp({ me }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div>
-          <h2 className="font-display text-lg font-semibold">Weekly wrap-up</h2>
-          <p className="text-xs text-muted">Your notes for the weekly report · private to you until you submit the report</p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <button className="btn-ghost !px-2.5 text-xs" onClick={() => setMonday(addDays(monday, -7))}>‹ Prev week</button>
-          <button className="btn-ghost !px-2.5 text-xs" disabled={monday >= thisMon} onClick={() => setMonday(addDays(monday, 7))}>Next week ›</button>
-          <button className="btn-ghost !px-2.5 text-xs" disabled={monday === thisMon} onClick={() => setMonday(thisMon)}>This week</button>
-        </div>
-      </div>
-
       <div className="card flex flex-wrap items-end gap-3 p-4">
         <label className="space-y-1"><span className="eyebrow">Reporting period from</span>
           <input type="date" className="field !w-auto text-sm" value={from} max={to}
@@ -257,6 +280,15 @@ export default function WrapUp({ me }) {
       <div className="card p-4">
         <Head num="12" title="Summary for management" />
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1 sm:col-span-2">
+            <span className="eyebrow">Overall progress</span>
+            <div className="flex flex-wrap gap-1">
+              {OVERALL.map((o) => (
+                <button key={o} type="button" className={`tab !py-1.5 text-xs ${wrap.summary?.overall_progress === o ? 'tab-on' : ''}`}
+                        onClick={() => saveWrapFields(me, monday, 'summary/overall_progress', wrap.summary?.overall_progress === o ? '' : o)}>{o}</button>
+              ))}
+            </div>
+          </label>
           {SUMMARY.map(([k, l]) => (
             <label key={k} className="block space-y-1">
               <span className="eyebrow">{l}</span>
@@ -264,7 +296,7 @@ export default function WrapUp({ me }) {
             </label>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-muted">Leave these blank to have them drafted when you build the report.</p>
+        <p className="mt-2 text-[11px] text-muted">Leave major deliverables and focus blank to have Gemini draft them when you polish the report.</p>
       </div>
 
       <p className="text-center text-[11px] text-muted">Period {fmtDay(from)} to {fmtDay(to)}. Everything here saves as you go.</p>

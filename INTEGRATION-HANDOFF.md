@@ -17,7 +17,7 @@ KaaryaVidhan as features, then switch **Project Pulse** (the Windows desktop
 widget) to sync against KaaryaVidhan instead of its own Firestore, and finally
 retire the standalone Work Log page. KaaryaVidhan (React + Vite + Tailwind +
 Firebase Realtime Database + roles + rules + PIN auth) is the base everything
-moves onto. **Integration status: decisions C1–C7 locked (15 Dec 2026); Phases 1–2 and 3a built.**
+moves onto. **Integration status: decisions C1–C7 locked (15 Dec 2026); Phases 1–3 built.**
 
 ## 2. The three applications
 
@@ -211,4 +211,13 @@ plans, one row per project per C7; edits and removals stick). Data in
 Activity `due` stays the assigner's; your own target lives in
 `plans/{empId}/flags/{taskId~actId}/due`. No rule changes in 3a.
 
-Next: **Phase 3b — the weekly report: build, polish, submit, review, Word download.**
+Phase 3b: **Weekly report** tab has two steps, 1 Wrap-up and 2 Report. The
+report is built from the wrap-up as a fixed snapshot (one row per project),
+can be polished by Gemini (key in localStorage `kv-gemini-key` only) and edited
+cell by cell. The draft lives in `/wrapups/{empId}/{monday}/report` (private);
+Submit writes a write-once version to `/reports/{empId}/{monday}` and notifies
+the manager. Editable and resubmittable until approved (C5). **Team** tab =
+Daily logs + Weekly reports (approve / send back with a remark). Word download
+uses the same official template as Work Log. No rule changes.
+
+Next: **Phase 4 — Pulse switch** (with token revocation in the functions first).

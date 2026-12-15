@@ -5,6 +5,7 @@
 import { ref, push, update, set } from 'firebase/database';
 import { db } from './firebase';
 import { newCommit, carryOver, dueFlagPatch, srcKey } from './weekly';
+import { notify } from './notify';
 
 const planRef = (me, path = '') => ref(db, `plans/${me.empId}${path ? `/${path}` : ''}`);
 
@@ -101,4 +102,41 @@ export async function saveWrapFields(me, monday, path, value) {
 /** "Waiting on…" for an activity. Shared with everyone on the task; any accepted member may set it. */
 export async function setActivityDeps(me, taskId, actId, deps) {
   await update(ref(db, `tasks/${taskId}/activities/${actId}`), { deps: deps || null });
+}
+
+/* --------------------------------- report --------------------------------- */
+/* The draft stays in /wrapups (private). Submitting copies a fixed version into
+   /reports/{empId}/{monday}, which the manager, the Centre Head and admins can
+   read. Until it is approved the employee may keep editing and resubmit. */
+
+export async function saveReportDraft(me, monday, model) {
+  await set(wrapRef(me, monday, 'report'), { json: JSON.stringify(model), at: Date.now() });
+}
+
+export async function deleteReportDraft(me, monday) {
+  await set(wrapRef(me, monday, 'report'), null);
+}
+
+export async function submitReport(me, monday, model) {
+  const base = `reports/${me.empId}/${monday}`;
+  const vid = push(ref(db, `${base}/versions`)).key;
+  const at = Date.now();
+  await update(ref(db, base), {
+    [`versions/${vid}`]: { json: JSON.stringify(model), at },
+    current: vid, submittedAt: at, status: 'submitted'
+  });
+  if (me.managerId) {
+    notify(me.managerId, { type: 'report', title: `${me.name} submitted the weekly report`,
+                           body: `Week of ${model.from}. Open Team, then Weekly reports, to review it.` });
+  }
+}
+
+/** Approve, or send back with a remark. Reviewers only (rules). */
+export async function reviewReport(me, empId, monday, status, remark = '') {
+  await update(ref(db, `reports/${empId}/${monday}`), {
+    status, review: { by: me.empId, at: Date.now(), ...(remark.trim() ? { remark: remark.trim() } : {}) }
+  });
+  notify(empId, status === 'approved'
+    ? { type: 'report', title: 'Your weekly report was approved', body: `Approved by ${me.name}.` }
+    : { type: 'report', title: 'Your weekly report was sent back', body: remark.trim() || `Sent back by ${me.name}.` });
 }

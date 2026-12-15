@@ -8,9 +8,9 @@ import TaskDetail from './pages/TaskDetail';
 import TaskForm from './pages/TaskForm';
 import Templates from './pages/Templates';
 import MyDay from './pages/MyDay';
-import TeamLogs from './pages/TeamLogs';
+import Team from './pages/TeamReports';
 import ThisWeek from './pages/ThisWeek';
-import WrapUp from './pages/WrapUp';
+import WeeklyReport from './pages/WrapUp';
 import { Avatar, Modal, Field, ThemeToggle } from './components/ui';
 import { LogoMark } from './components/Logo';
 import NotificationBell from './components/NotificationBell';
@@ -119,8 +119,8 @@ export default function App() {
     ['tasks', 'Tasks'],
     ['myday', 'My Day'],
     ['week', 'This Week'],
-    ['wrapup', 'Wrap-up'],
-    ...(seesTeam ? [['team', 'Team logs']] : []),
+    ['wrapup', 'Weekly report'],
+    ...(seesTeam ? [['team', 'Team']] : []),
     ...(isAdmin ? [['people', 'Employees']] : []),
     ...(isAdmin || role === 'manager' ? [['templates', 'Templates']] : [])
   ];
@@ -157,9 +157,9 @@ export default function App() {
               : view === 'week'
               ? <ThisWeek me={me} onLog={(t) => { setLogTarget(t); setView('myday'); }} />
               : view === 'wrapup'
-              ? <WrapUp me={me} />
+              ? <WeeklyReport me={me} />
               : view === 'team' && seesTeam
-              ? <TeamLogs me={me} role={role} employees={employees} />
+              ? <Team me={me} role={role} employees={employees} />
               : view === 'people' && isAdmin
               ? <Employees employees={employees} />
               : view === 'templates' && (isAdmin || role === 'manager')
