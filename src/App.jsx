@@ -7,6 +7,8 @@ import Employees from './pages/Employees';
 import TaskDetail from './pages/TaskDetail';
 import TaskForm from './pages/TaskForm';
 import Templates from './pages/Templates';
+import MyDay from './pages/MyDay';
+import TeamLogs from './pages/TeamLogs';
 import { Avatar, Modal, Field, ThemeToggle } from './components/ui';
 import { LogoMark } from './components/Logo';
 import NotificationBell from './components/NotificationBell';
@@ -107,6 +109,16 @@ export default function App() {
   if (!me) return <Login />;
 
   const isAdmin = role === 'admin';
+  // Team logs: managers see their reports; admins and anyone with "view all"
+  // (the Centre Head) see everyone. The database rule is the real boundary.
+  const seesTeam = isAdmin || role === 'manager' || me.viewAll === true;
+  const tabs = [
+    ['tasks', 'Tasks'],
+    ['myday', 'My Day'],
+    ...(seesTeam ? [['team', 'Team logs']] : []),
+    ...(isAdmin ? [['people', 'Employees']] : []),
+    ...(isAdmin || role === 'manager' ? [['templates', 'Templates']] : [])
+  ];
 
   return (
     <div className="min-h-dvh">
@@ -123,16 +135,11 @@ export default function App() {
             filters, search and page survive the round trip back. */}
         <div className={open && live ? 'hidden' : ''}>
             <div className="mb-4 flex items-center gap-2">
-              {(isAdmin || role === 'manager') && (
-                <div className="inline-flex gap-1 rounded-xl bg-blue/[.07] p-1">
-                  {(isAdmin
-                    ? [['tasks', 'Tasks'], ['people', 'Employees'], ['templates', 'Templates']]
-                    : [['tasks', 'Tasks'], ['templates', 'Templates']]
-                  ).map(([v, l]) => (
-                    <button key={v} className={`tab ${view === v ? 'tab-on' : ''}`} onClick={() => setView(v)}>{l}</button>
-                  ))}
-                </div>
-              )}
+              <div className="inline-flex flex-wrap gap-1 rounded-xl bg-blue/[.07] p-1">
+                {tabs.map(([v, l]) => (
+                  <button key={v} className={`tab ${view === v ? 'tab-on' : ''}`} onClick={() => setView(v)}>{l}</button>
+                ))}
+              </div>
               {view === 'tasks' && (
                 <button className="btn-primary ml-auto text-xs" onClick={() => { setPrefill(null); setForm(true); }}>
                   {role === 'employee' ? '+ Add a task' : '+ Create and assign'}
@@ -140,7 +147,11 @@ export default function App() {
               )}
             </div>
 
-            {view === 'people' && isAdmin
+            {view === 'myday'
+              ? <MyDay me={me} />
+              : view === 'team' && seesTeam
+              ? <TeamLogs me={me} role={role} employees={employees} />
+              : view === 'people' && isAdmin
               ? <Employees employees={employees} />
               : view === 'templates' && (isAdmin || role === 'manager')
                 ? <Templates onUse={(t) => { setPrefill(t); setForm(true); }} layout={layout} onLayout={setLayout} />

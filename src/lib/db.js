@@ -1,6 +1,7 @@
 import { ref, push, update, set, serverTimestamp, get } from 'firebase/database';
 import { db, fns } from './firebase';
-import { initialMemberState } from './progress';
+import { initialMemberState, autoApproves } from './progress';
+import { deleteEffect } from './daylog';
 import { notify } from './notify';
 import { httpsCallable } from 'firebase/functions';
 
@@ -10,52 +11,177 @@ export async function audit(taskId, empId, action, detail = '') {
 }
 
 /**
- * The one write that matters. Moving a slider does three things atomically:
- * sets the new value, banks the delta against the mover, and logs the audit.
- * The delta is what the Pace Bar renders — never re-derive it from the value.
+ * The multi-path patch for moving one activity's progress: sets the value,
+ * banks the delta against the mover in /updates, and settles approval and
+ * completion. Shared by the slider and the Daily Log so the two can never
+ * disagree. Returns null when nothing would change.
+ *
+ * `corrects` marks the row as taking back an earlier move of the same person
+ * (a deleted or edited Daily Log entry); the Pace Bar then removes that credit.
  */
-export async function setActivityProgress(task, actId, next, me) {
+export function progressPatch(task, actId, next, me, { corrects } = {}) {
   const prev = Number(task.activities?.[actId]?.progress) || 0;
   const val = Math.max(0, Math.min(100, Math.round(next)));
-  if (val === prev) return;
+  if (val === prev) return null;
 
+  const now = Date.now();
   const updId = push(ref(db, `updates/${task.id}`)).key;
+  const row = { actId, empId: me.empId, from: prev, to: val, delta: val - prev, at: now };
+  if (corrects) row.corrects = corrects;
   const patch = {
     [`tasks/${task.id}/activities/${actId}/progress`]: val,
     [`tasks/${task.id}/activities/${actId}/updatedBy`]: me.empId,
-    [`tasks/${task.id}/activities/${actId}/updatedAt`]: Date.now(),
-    // Any change re-opens validation: an activity that was signed off and then
-    // moved again must be approved afresh.
-    [`tasks/${task.id}/activities/${actId}/approvedAt`]: null,
-    [`tasks/${task.id}/activities/${actId}/approvedBy`]: null,
-    [`tasks/${task.id}/lastActivityAt`]: Date.now(),
-    [`updates/${task.id}/${updId}`]: {
-      actId, empId: me.empId, from: prev, to: val, delta: val - prev, at: Date.now()
-    }
+    [`tasks/${task.id}/activities/${actId}/updatedAt`]: now,
+    [`tasks/${task.id}/lastActivityAt`]: now,
+    [`updates/${task.id}/${updId}`]: row
   };
 
-  // Completion is a fact about the task, recorded the moment it becomes true.
+  // Any change re-opens validation: an activity that was signed off and then
+  // moved again must be approved afresh. The one exception (decision C1): the
+  // task's creator reaching 100% on their own task is approved in this write.
+  const approved = autoApproves(task, me, val);
+  patch[`tasks/${task.id}/activities/${actId}/approvedAt`] = approved ? now : null;
+  patch[`tasks/${task.id}/activities/${actId}/approvedBy`] = approved ? me.empId : null;
+
   const acts = { ...(task.activities || {}) };
-  acts[actId] = { ...acts[actId], progress: val };
-  const list = Object.values(acts);
-  const mean = list.reduce((s, a) => s + (Number(a.progress) || 0), 0) / (list.length || 1);
-  // Reaching 100% is a claim, not completion. The task is only marked complete
-  // once EVERY activity has also been validated — which this write cannot do,
-  // since it just cleared this activity's approval. So completion is settled in
-  // approveActivity() instead, and any change here un-completes the task.
-  if (task.completedAt) {
+  acts[actId] = { ...acts[actId], progress: val, approvedAt: approved ? now : null };
+  const all = Object.values(acts);
+  const completed = all.length > 0 && all.every((a) => (Number(a.progress) || 0) >= 99.5 && a.approvedAt);
+  if (completed) {
+    patch[`tasks/${task.id}/completedAt`] = now;
+    patch[`tasks/${task.id}/status`] = 'completed';
+  } else if (task.completedAt) {
     patch[`tasks/${task.id}/completedAt`] = null;
     patch[`tasks/${task.id}/status`] = 'active';
   }
+  return { patch, updId, prev, val, approved, completed };
+}
 
-  await update(ref(db), patch);
-  await audit(task.id, me.empId, 'progress', `${task.activities[actId]?.title}: ${prev}% → ${val}%`);
-  // Hitting 100% is a claim that needs signing off — tell whoever owns the task.
-  if (val >= 100 && prev < 100 && task.createdBy !== me.empId) {
+/** After a progress move: the audit line, and the approval request if one is needed. */
+async function afterProgress(task, actId, res, me, how = '') {
+  const title = task.activities?.[actId]?.title || actId;
+  await audit(task.id, me.empId, 'progress', `${title}: ${res.prev}% → ${res.val}%${how}`);
+  if (res.approved) {
+    await audit(task.id, me.empId, 'approved activity', `${title} (own task)${res.completed ? ' — task complete' : ''}`);
+  } else if (res.val >= 100 && res.prev < 100 && task.createdBy !== me.empId) {
+    // Hitting 100% is a claim that needs signing off — tell whoever owns the task.
     notify(task.createdBy, { type: 'validate', taskId: task.id,
-      title: `Ready for your approval: ${task.activities[actId]?.title}`,
+      title: `Ready for your approval: ${title}`,
       body: `${me.name} marked it complete in "${task.title}".` });
   }
+}
+
+/**
+ * The one write that matters. Moving a slider sets the new value, banks the
+ * delta against the mover, and logs the audit. The delta is what the Pace Bar
+ * renders — never re-derive it from the value.
+ */
+export async function setActivityProgress(task, actId, next, me) {
+  const res = progressPatch(task, actId, next, me);
+  if (!res) return;
+  await update(ref(db), res.patch);
+  await afterProgress(task, actId, res, me);
+}
+
+/* -------------------------------- Daily Log -------------------------------- */
+
+const dayPath = (empId, date, id) => `dailyLogs/${empId}/${date}${id ? `/${id}` : ''}`;
+const fresh = async (path) => (await get(ref(db, path))).val();
+
+/**
+ * Log work for a day. A task entry may also move the activity's progress (never
+ * below where it stands; use the slider for that), in the same atomic write as
+ * the entry. A general entry (no task) carries a report tag instead.
+ *   input: { general, tag, taskId, actId, pct, minutes, note, star }
+ */
+export async function addDailyLog(me, date, input) {
+  const id = push(ref(db, dayPath(me.empId, date))).key;
+  const entry = { minutes: Math.round(Number(input.minutes) || 0), note: String(input.note || '').trim(), at: Date.now() };
+  if (input.general) {
+    entry.tag = input.tag;
+    await set(ref(db, dayPath(me.empId, date, id)), entry);
+    return id;
+  }
+  const task = { ...(await fresh(`tasks/${input.taskId}`)), id: input.taskId };
+  const from = Number(task.activities?.[input.actId]?.progress) || 0;
+  const pct = Math.max(from, Math.min(100, Math.round(Number(input.pct ?? from))));
+  Object.assign(entry, { taskId: input.taskId, actId: input.actId, from, pct, star: !!input.star });
+
+  const res = progressPatch(task, input.actId, pct, me);
+  if (res) entry.updId = res.updId;
+  await update(ref(db), { ...(res?.patch || {}), [dayPath(me.empId, date, id)]: entry });
+  if (res) await afterProgress(task, input.actId, res, me, ' (Daily Log)');
+  return id;
+}
+
+/** What deleting this entry would do to progress: 'revert' or 'logOnly'. */
+export async function dailyLogEffect(me, entry) {
+  if (!entry?.taskId || !entry.updId) return 'logOnly';
+  const [task, updates] = await Promise.all([fresh(`tasks/${entry.taskId}`), fresh(`updates/${entry.taskId}`)]);
+  return deleteEffect(entry, { task, updates, myState: task?.members?.[me.empId]?.state });
+}
+
+/** Take back an entry's progress move (decision C3): a correction row to `from`. */
+async function revertPatch(me, entry) {
+  const task = { ...(await fresh(`tasks/${entry.taskId}`)), id: entry.taskId };
+  const updates = await fresh(`updates/${entry.taskId}`);
+  if (deleteEffect(entry, { task, updates, myState: task?.members?.[me.empId]?.state }) !== 'revert') return null;
+  const res = progressPatch(task, entry.actId, entry.from, me, { corrects: entry.updId });
+  return res && { task, res };
+}
+
+/** Delete an entry; its progress move is reverted only when C3 allows it. */
+export async function deleteDailyLog(me, date, entry) {
+  const r = await revertPatch(me, entry);
+  await update(ref(db), { ...(r?.res.patch || {}), [dayPath(me.empId, date, entry.id)]: null });
+  if (r) await audit(entry.taskId, me.empId, 'progress',
+    `${r.task.activities?.[entry.actId]?.title || entry.actId}: ${r.res.prev}% → ${r.res.val}% (Daily Log entry deleted)`);
+  return r ? 'reverted' : 'removed';
+}
+
+/**
+ * Edit an entry. Minutes, note, ★ and tag can always change. The % can change
+ * only while the entry's move is still the latest one (C3): the old move is
+ * corrected back to `from`, then the new value is applied as a fresh move.
+ *   changes: { minutes, note, star, tag, pct }
+ */
+export async function editDailyLog(me, date, entry, changes) {
+  const next = { ...entry };
+  delete next.id;
+  if (changes.minutes != null) next.minutes = Math.round(Number(changes.minutes) || 0);
+  if (changes.note != null) next.note = String(changes.note).trim();
+  if (entry.taskId) { if (changes.star != null) next.star = !!changes.star; }
+  else if (changes.tag) next.tag = changes.tag;
+  next.editedAt = Date.now();
+
+  let patch = {}, task = null, moves = [];
+  const wantPct = entry.taskId && changes.pct != null ? Math.round(Number(changes.pct)) : null;
+  if (wantPct != null && wantPct !== Number(entry.pct)) {
+    if (wantPct < Number(entry.from)) throw new Error('Progress cannot go below where this entry started.');
+    let base;
+    if (entry.updId) {
+      const r = await revertPatch(me, entry);
+      if (!r) throw new Error('Someone has moved this activity since, so this entry\'s % can no longer change.');
+      patch = { ...r.res.patch }; moves.push(r.res); base = r.task;
+    } else {
+      // The entry moved nothing; treat a new % as a fresh move from where it stands.
+      base = { ...(await fresh(`tasks/${entry.taskId}`)), id: entry.taskId };
+      if ((Number(base.activities?.[entry.actId]?.progress) || 0) !== Number(entry.pct))
+        throw new Error('This activity has moved since, so this entry\'s % can no longer change.');
+    }
+    task = { ...base, activities: { ...base.activities,
+      [entry.actId]: { ...base.activities[entry.actId], progress: Number(entry.from), approvedAt: null } } };
+    if (!entry.updId) task.activities[entry.actId].progress = Number(entry.pct);
+    const res = progressPatch(task, entry.actId, wantPct, me);
+    if (res) { Object.assign(patch, res.patch); moves.push(res); }
+    next.pct = wantPct;
+    if (res) next.updId = res.updId; else delete next.updId;
+    if (!entry.updId) next.from = Number(entry.pct);
+  }
+  await update(ref(db), { ...patch, [dayPath(me.empId, date, entry.id)]: next });
+  const last = moves[moves.length - 1];
+  if (last && task) await afterProgress(task, entry.actId,
+    { ...last, prev: Number(entry.pct) }, me, ' (Daily Log entry edited)');
 }
 
 export async function toggleBlocked(task, actId, blocked, me) {
@@ -211,6 +337,7 @@ export async function updateEmployee(empId, fields, me) {
     department: fields.department.trim(),
     reportingTo
   };
+  if (fields.viewAll !== undefined) clean.viewAll = fields.viewAll === true;
 
   // Resolve the chosen name to an actual account so the manager's team view
   // links immediately — not only after the next Excel import. Names can repeat,

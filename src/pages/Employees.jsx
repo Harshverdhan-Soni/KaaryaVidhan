@@ -182,7 +182,8 @@ function EditEmployeeModal({ emp, onClose, me, depts, employees }) {
   useMemo(() => {
     if (emp) {
       setF({ name: emp.name || '', designation: emp.designation || '',
-             department: emp.department || '', reportingTo: emp.reportingTo || '' });
+             department: emp.department || '', reportingTo: emp.reportingTo || '',
+             viewAll: emp.viewAll === true });
       setBusy(false);
       setErr('');
     }
@@ -237,6 +238,17 @@ function EditEmployeeModal({ emp, onClose, me, depts, employees }) {
             ))}
           </select>
         </Field>
+        <label className="flex items-start gap-2.5 rounded-lg border border-line p-3">
+          <input type="checkbox" className="mt-0.5" checked={f.viewAll}
+                 onChange={(e) => setF({ ...f, viewAll: e.target.checked })} />
+          <span>
+            <span className="block text-sm font-medium">View everyone's daily logs and weekly reports</span>
+            <span className="block text-[11px] text-muted">
+              For the Centre Head. Read only: they can review weekly reports but cannot change or delete
+              anyone's logs, activities or tasks.
+            </span>
+          </span>
+        </label>
         <p className="text-[11px] text-muted">
           Employee ID and role can't be edited here. Role follows the reporting graph — someone becomes a
           manager when others report to them — and is recalculated on the next Excel import.

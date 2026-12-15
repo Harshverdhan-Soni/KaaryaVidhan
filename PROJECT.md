@@ -80,6 +80,7 @@ src/lib/
   useDb.js      useDb(path)  — live RTDB subscription; useList() variant
   db.js         EVERY mutation lives here. Nothing writes to RTDB elsewhere.
   progress.js   ALL derived logic: pace, status, the gate rules, validation
+  daylog.js     Daily Log logic: dates, 8-hour meter, what deleting an entry may do
   colors.js     colorFor (stable per person) + colorForInTask (unique per task)
   excel.js      employee + template workbook parsing / export
   notify.js     in-app notifications + FCM push registration
@@ -93,6 +94,7 @@ src/components/
 
 src/pages/
   Login.jsx  Dashboard.jsx  Employees.jsx  TaskDetail.jsx  TaskForm.jsx  Templates.jsx
+  MyDay.jsx (Daily Log)  TeamLogs.jsx (read-only team view)
 
 functions/index.js   10 functions (see below)
 database.rules.json  security rules — the real permission boundary
@@ -232,6 +234,7 @@ Needs **JDK 21 or newer** (Firebase CLI 15 refuses older Java) and the Firebase 
 ```powershell
 npm run test:rules      # rules tests on a throwaway emulator, then it shuts down
 npm run test:rules:running   # same tests, when `npm run emulators` is already running
+npm run test:logic      # pure-logic unit tests, no emulator needed
 ```
 
 To click around the app against fake data:

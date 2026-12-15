@@ -11,7 +11,8 @@
     "emulators": "firebase emulators:start --only auth,database,functions --project demo-kaarya",
     "seed:emulator": "node scripts/seed-emulator.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-kaarya-test \"node --test tests/rules.test.mjs\"",
-    "test:rules:running": "node --test tests/rules.test.mjs"
+    "test:rules:running": "node --test tests/rules.test.mjs",
+    "test:logic": "node --test tests/logic.test.mjs"
   },
   "dependencies": {
     "firebase": "^10.12.2",

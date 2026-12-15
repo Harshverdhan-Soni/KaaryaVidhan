@@ -125,7 +125,8 @@ export function paceStatus({ actual, expected, count, done }) {
 /**
  * Who actually moved this task. Every slider change is banked as a delta in
  * /updates/{taskId}; a person's share is their positive movement over all
- * positive movement. Pulling a slider back does not buy anyone credit.
+ * positive movement. Pulling a slider back does not buy anyone credit, and a
+ * correction row (`corrects`) removes credit that was given by mistake.
  */
 export function contributions(updates, task) {
   const gained = {};
@@ -133,12 +134,24 @@ export function contributions(updates, task) {
   // A task with no slider moves has no /updates node at all, and Firebase
   // returns null for a missing path — not undefined — so a default arg of {}
   // does not catch it. Normalise here.
-  for (const u of Object.values(updates || {})) {
+  const rows = Object.values(updates || {});
+  for (const u of rows) {
     const d = Number(u.delta) || 0;
-    if (d <= 0) continue;
+    if (d <= 0 || u.corrects) continue;
     gained[u.empId] = (gained[u.empId] || 0) + d;
     total += d;
   }
+  // A correction (a deleted or edited Daily Log entry) takes back credit the
+  // person was given for a move that turned out to be a mistake. An ordinary
+  // slider pull-back does not: that is still "no credit, no penalty".
+  for (const u of rows) {
+    if (!u.corrects) continue;
+    const back = Math.min(-(Number(u.delta) || 0), gained[u.empId] || 0);
+    if (back <= 0) continue;
+    gained[u.empId] -= back;
+    total -= back;
+  }
+  for (const id of Object.keys(gained)) if (gained[id] <= 0) delete gained[id];
   const actual = actualPct(task);
   return Object.entries(gained)
     .map(([empId, amount]) => ({
@@ -271,4 +284,13 @@ export function livePendingApprovals(task, approverId) {
   if (isCompleted(task)) return [];
   return Object.entries(task?.members || {}).filter(([, m]) =>
     m.state === 'awaiting_manager' && (!approverId || m.approver === approverId));
+}
+
+/**
+ * C1: reaching 100% is a claim that the task's owner must approve — except when
+ * the person claiming it IS the task's creator, who could only approve it
+ * themselves anyway. Then it is approved in the same write.
+ */
+export function autoApproves(task, me, value) {
+  return (Number(value) || 0) >= 99.5 && !!me?.empId && task?.createdBy === me.empId;
 }

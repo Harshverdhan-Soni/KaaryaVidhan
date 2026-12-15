@@ -17,7 +17,7 @@ KaaryaVidhan as features, then switch **Project Pulse** (the Windows desktop
 widget) to sync against KaaryaVidhan instead of its own Firestore, and finally
 retire the standalone Work Log page. KaaryaVidhan (React + Vite + Tailwind +
 Firebase Realtime Database + roles + rules + PIN auth) is the base everything
-moves onto. **Integration status: decisions C1–C7 locked (15 Dec 2026); Phase 1 built.**
+moves onto. **Integration status: decisions C1–C7 locked (15 Dec 2026); Phases 1–2 built.**
 
 ## 2. The three applications
 
@@ -190,7 +190,16 @@ Rollback points: annotated git tags `checkpoint-N` (pushed to GitHub). `checkpoi
 
 ## 11. Immediate next step
 
-Phase 1 is built: rules for `/dailyLogs`, `/plans`, `/wrapups`, `/reports`,
-`viewAll`, activity `objective`/`due`/`deps`, `/updates` `corrects`, with
-`tests/rules.test.mjs` (`npm run test:rules`) and local test mode (see
-`PROJECT.md` §8). Next: once the rules are deployed, **Phase 2 — Daily Log**.
+Phase 1 (checkpoint-1): rules for `/dailyLogs`, `/plans`, `/wrapups`, `/reports`,
+`viewAll`, activity `objective`/`due`/`deps`, `/updates` `corrects`;
+`tests/rules.test.mjs`; local test mode (`PROJECT.md` §8).
+
+Phase 2: **My Day** tab (`src/pages/MyDay.jsx`: log task work or general
+entries, minutes, ★, 8-hour meter, edit/delete with the C3 rule), **Team logs**
+tab (`src/pages/TeamLogs.jsx`, read-only), admin "view all" switch in the
+employee editor. `progressPatch()` in `db.js` is now the single progress write
+for the slider and the Daily Log (C1 auto-approval lives there);
+`contributions()` subtracts corrections. Tests: `npm run test:logic`.
+Deploy order: rules first (`npx firebase deploy --only database`), then the app.
+
+Next: **Phase 3 — This Week, wrap-up and the weekly report.**
