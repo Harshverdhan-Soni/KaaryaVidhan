@@ -223,3 +223,17 @@ uses the same official template as Work Log. No rule changes.
 **Phase 4 done (16 Dec 2026):** functions 1.7.0 deployed (setPin/deleteEmployees revoke refresh tokens; changing your own PIN returns a fresh token). Project Pulse **v1.6.0** syncs with KaaryaVidhan: `C:\Widgets\Project_Pulse\pulse\kaarya.js`, commit d45ec6f in the Project_Pulse repo; update folder `Project Pulse v1.6.0 (update)`. PCs already on the Work Log stay on it until the user presses "Switch to KaaryaVidhan" in Pulse Settings.
 
 Next: **Phase 5 — import Work Log data and retire Work Log.**
+
+## Phase 5 — Work Log import (built, tested locally; not deployed)
+
+- Work Log page: `worklog-web/index.html` has **Export for KaaryaVidhan** (header). It downloads
+  `WorkLog-for-KaaryaVidhan-<date>.json` with the whole state, plus each week's wrap-up rows as the page showed them (`effective`).
+  Upload copy: `worklogledgerfirebase10-progress-download/index.html` (gitignored) → kaaryavidhanworklog.netlify.app.
+- KaaryaVidhan: Weekly report → **Import from Work Log** (`src/pages/WlImport.jsx`, logic `src/lib/wlImport.js`, tests `tests/wlimport.test.mjs`).
+  Suggests a task per Work Log project by name; the person picks task / new own task / skip, and activity / new / skip.
+  Two writes: new tasks+activities first (with their % banked in /updates on the days it was logged), then log entries, notes,
+  This Week flags/order/NOW (only if not set in KV), commitments, wrap-ups (only weeks with no KV wrap-up, marked `imported`).
+  Keys come from Work Log ids (`wl_*`), so re-import updates and never duplicates. Matched tasks keep their KV %.
+- Imported weeks: `useWeekData` leaves the automatic deliverables/targets/plan/risks rows empty (the imported rows are already there).
+- Pulse step `pulse/tests/steps/kvexport.js` presses the export button in the real page (runner3).
+- Still to do after deploy: each person imports; then Pulse "Switch to KaaryaVidhan"; Work Log Firestore read-only for 30 days, then retire.

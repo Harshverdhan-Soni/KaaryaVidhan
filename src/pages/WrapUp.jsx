@@ -9,6 +9,7 @@ import { saveSection, dismissAuto, restoreAuto, saveWrapFields } from '../lib/we
 import { OVERALL } from '../lib/report';
 import { Chip, Empty } from '../components/ui';
 import ReportPanel from './Report';
+import WorkLogImport from './WlImport';
 
 const SUMMARY = [
   ['major_deliverables', 'Major deliverables'],
@@ -138,6 +139,8 @@ export function useWeekData(me, monday) {
   const ctx = { tasks: tasks || {}, groups: groups || {}, updates: updates || {}, empId: me.empId, from, to, today };
   const auto = useMemo(() => {
     const acts = myActivities(tasks, me.empId, plan);
+    // A week brought over from the Work Log already holds its rows as the Work Log showed them.
+    if (wrap.imported) return { ongoing: ongoingRows(logs, ctx), deliverables: [], progressTargets: [], plannedNextWeek: [], risks: [], notes: notesFor(logs, ctx) };
     return {
       ongoing: ongoingRows(logs, ctx),
       deliverables: deliverableRows(logs, ctx),
@@ -146,7 +149,7 @@ export function useWeekData(me, monday) {
       risks: riskRows(acts, logs, ctx, me.name),
       notes: notesFor(logs, ctx)
     };
-  }, [logs, tasks, groups, updates, plan, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [logs, tasks, groups, updates, plan, from, to, wrap.imported]); // eslint-disable-line react-hooks/exhaustive-deps
   return { wrap, from, to, logs, ctx, auto };
 }
 
@@ -155,6 +158,7 @@ export default function WeeklyReport({ me }) {
   const thisMon = mondayOf(isoDate());
   const [monday, setMonday] = useState(thisMon);
   const [mode, setMode] = useState('wrap');
+  const [importing, setImporting] = useState(false);
   const week = useWeekData(me, monday);
   return (
     <div className="space-y-4">
@@ -171,8 +175,13 @@ export default function WeeklyReport({ me }) {
           <button className="btn-ghost !px-2.5 text-xs" onClick={() => setMonday(addDays(monday, -7))}>‹ Prev week</button>
           <button className="btn-ghost !px-2.5 text-xs" disabled={monday >= thisMon} onClick={() => setMonday(addDays(monday, 7))}>Next week ›</button>
           <button className="btn-ghost !px-2.5 text-xs" disabled={monday === thisMon} onClick={() => setMonday(thisMon)}>This week</button>
+          <button className="btn-ghost !px-2.5 text-xs" onClick={() => setImporting(true)}>Import from Work Log</button>
         </div>
       </div>
+      {week.wrap.imported && (
+        <p className="rounded-lg bg-blue/[.07] px-3 py-2 text-xs text-muted">This week came from the Work Log: its wrap-up rows are as you left them there.</p>
+      )}
+      <WorkLogImport me={me} open={importing} onClose={() => setImporting(false)} />
       {mode === 'wrap'
         ? <WrapUp me={me} monday={monday} week={week} />
         : <ReportPanel me={me} monday={monday} week={week} />}
